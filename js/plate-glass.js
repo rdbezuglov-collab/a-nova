@@ -14,11 +14,14 @@
 // создаётся в штатном copy-режиме библиотеки: она кладёт внутрь .lg-view копию
 // .bg-blobs (Mirror), ставит на неё SVG-фильтр с нашей картой преломления и
 // туда же размытие и контраст. Копия обрезана тем же clip-path, что и слой
-// стекла. Анимация пятен в копии синхронизируется с оригиналами (syncCopy).
+// стекла. Её пятна не анимируются CSS: transform им выставляет JS-цикл не чаще
+// 30 раз в секунду и только пока плашка пересекает окно. Иначе SVG-фильтр
+// перерисовывал бы копию каждый кадр, в том числе за пределами экрана.
+// Библиотека 202 КБ грузится лениво (ensureLib) после load; при
+// prefers-reduced-transparency она не нужна вовсе.
 (() => {
   const host = document.getElementById('plate-glass');
-  const lib = window.LiquidGlass;
-  if (!host || !lib || typeof lib.glass !== 'function') return;
+  if (!host) return;
 
   const bgSource = document.querySelector('.bg-blobs');
   const reduceTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
@@ -348,8 +351,13 @@
   function init() {
     if (!host.isConnected || ctrl) return;
     // prefers-reduced-transparency: прозрачный слой не нужен, плашка остаётся
-    // сплошной заливкой (CSS), карты не считаем вовсе.
+    // сплошной заливкой (CSS), карты не считаем и библиотеку не загружаем.
     if (reduceTransparency.matches) return;
+    const lib = window.LiquidGlass;
+    if (!lib || typeof lib.glass !== 'function') {
+      ensureLib((ok) => { if (ok) init(); });
+      return;
+    }
 
     // Прячем хост на время конструктора: иначе библиотека успеет посчитать
     // свою прямоугольную карту boxBend, которую мы тут же заменим контурной.
@@ -399,25 +407,83 @@
     watchCopy();
   }
 
-  // Копия фона внутри .lg-bent это «фотография»: библиотека снимает с неё анимации
-  // (animation: none) и один раз записывает вычисленные цвета. Возвращаем
-  // пятнам анимации классов и синхронизируем фазу с оригиналами, чтобы пятна
-  // под стеклом двигались вместе с фоном вокруг. При смене стиля или палитры
-  // пересобираем копию, чтобы она получила новые цвета.
-  function syncCopy() {
-    if (!bgSource) return;
+  // Копия фона внутри .lg-bent это «фотография» под SVG-фильтром. Если её пятна
+  // анимировать CSS-анимациями класса, как оригинал, фильтр перерисовывается
+  // каждый кадр и постоянно нагружает компоновщик и GPU. Поэтому собственную
+  // анимацию копии выключаем, а transform её пятен переписываем из оригиналов
+  // через JS: не чаще 30 раз в секунду и только пока плашка в окне. Движение
+  // под стеклом остаётся синхронным фону, вне экрана работа не тратится.
+  const COPY_FRAME_MS = 1000 / 30 - 1;
+  let copyRaf = 0;
+  let copyLast = 0;
+  let copyVisible = true;      // плашка пересекает окно (IntersectionObserver)
+  let copySrc = null;
+  let copyDst = null;
+
+  function bindCopy() {
     const bent = host.querySelector('.lg-bent');
-    if (!bent) return;
-    const src = bgSource.querySelectorAll('.bg-blobs__spot');
-    const dst = bent.querySelectorAll('.bg-blobs__spot');
-    for (let i = 0; i < dst.length && i < src.length; i++) {
-      const d = dst[i];
-      if (reduceMotion.matches) continue;
-      d.style.removeProperty('animation');
-      const a = src[i].getAnimations ? src[i].getAnimations() : [];
-      const cur = a[0] && typeof a[0].currentTime === 'number' ? a[0].currentTime : 0;
-      d.style.setProperty('animation-delay', (-cur / 1000).toFixed(3) + 's', 'important');
+    if (!bent || !bgSource) return false;
+    copySrc = bgSource.querySelectorAll('.bg-blobs__spot');
+    copyDst = bent.querySelectorAll('.bg-blobs__spot');
+    if (!copyDst.length) return false;
+    for (let i = 0; i < copyDst.length; i++) {
+      // CSS-анимация класса .bg-blobs__spot копии не нужна: движем вручную.
+      copyDst[i].style.setProperty('animation', 'none', 'important');
     }
+    return true;
+  }
+
+  function paintCopy() {
+    if (!copySrc || !copyDst) return;
+    for (let i = 0; i < copyDst.length && i < copySrc.length; i++) {
+      const t = getComputedStyle(copySrc[i]).transform;
+      copyDst[i].style.transform = t && t !== 'none' ? t : '';
+    }
+  }
+
+  function copyTick(now) {
+    copyRaf = 0;
+    if (document.hidden || !copyVisible || !host.isConnected) return;
+    if (!reduceMotion.matches && now - copyLast < COPY_FRAME_MS) {
+      copyRaf = requestAnimationFrame(copyTick);
+      return;
+    }
+    copyLast = now;
+    paintCopy();
+    if (!reduceMotion.matches) copyRaf = requestAnimationFrame(copyTick);
+  }
+
+  function startCopy() {
+    // При reduce-motion пятна фона стоят: достаточно одного кадра.
+    if (reduceMotion.matches) { paintCopy(); return; }
+    if (copyRaf || document.hidden || !copyVisible || !host.isConnected) return;
+    copyLast = 0;
+    copyRaf = requestAnimationFrame(copyTick);
+  }
+
+  function syncCopy() {
+    if (!host.isConnected) return;
+    if (!bindCopy()) return;
+    if (copyVisible) {
+      paintCopy();
+      startCopy();
+    }
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        copyVisible = e.isIntersecting;
+        if (copyVisible) syncCopy();
+      }
+    }, { rootMargin: '64px' }).observe(host);
+  }
+
+  if (reduceMotion.addEventListener) {
+    reduceMotion.addEventListener('change', () => {
+      if (reduceMotion.matches) paintCopy();
+      else startCopy();
+    });
   }
 
   function watchCopy() {
@@ -444,6 +510,33 @@
     soon();
   }
 
+  // Ленивая загрузка библиотеки Liquid Glass: 202 КБ JS не нужны до того, как
+  // главный поток освободится после load; при reduced-transparency не грузим
+  // вовсе. После выполнения скрипт сам инициализирует линзы [data-glass].
+  let libState = 0;            // 0 — не запрашивали, 1 — грузится, 2 — загружен или ошибка
+  const libWaiters = [];
+  function ensureLib(cb) {
+    if (window.LiquidGlass) { cb(true); return; }
+    if (libState === 2) { cb(false); return; }
+    libWaiters.push(cb);
+    if (libState === 1) return;
+    libState = 1;
+    const s = document.createElement('script');
+    s.src = 'js/liquid-glass.min.js';
+    s.async = true;
+    s.onload = () => {
+      libState = 2;
+      const w = libWaiters.splice(0);
+      for (const f of w) f(!!window.LiquidGlass);
+    };
+    s.onerror = () => {
+      libState = 2;
+      const w = libWaiters.splice(0);
+      for (const f of w) f(false);
+    };
+    document.head.appendChild(s);
+  }
+
   // Стекло собирается после загрузки, когда главный поток свободен: расчёт карт
   // не задерживает первую отрисовку. До этого плашка уже видна (SVG-заливка).
   function schedule() {
@@ -454,7 +547,13 @@
   if (reduceTransparency.addEventListener) {
     reduceTransparency.addEventListener('change', () => {
       if (reduceTransparency.matches) {
-        if (ctrl) { lib.glass.remove(host); host.innerHTML = ''; host.classList.remove('is-ready'); ctrl = null; }
+        if (ctrl) {
+          const lib = window.LiquidGlass;
+          if (lib && typeof lib.glass.remove === 'function') lib.glass.remove(host);
+          host.innerHTML = '';
+          host.classList.remove('is-ready');
+          ctrl = null;
+        }
       } else {
         schedule();
       }

@@ -37,9 +37,11 @@
     })();
   </script>
   <!-- Шрифты Golos Text и Unbounded подключены локально в css/styles.css (fonts/) -->
-  <link rel="stylesheet" href="css/styles.css">
-  <!-- Liquid Glass (вендорная сборка из Дизайн/Liquid-glass/dist, v1.4.1) -->
-  <script src="js/liquid-glass.min.js" defer></script>
+  <!-- Минифицированная сборка css/styles.css (исходник рядом, стили те же) -->
+  <link rel="stylesheet" href="css/styles.min.css">
+  <!-- Liquid Glass (вендорная сборка из Дизайн/Liquid-glass/dist, v1.4.1):
+       js/liquid-glass.min.js подключает js/plate-glass.js лениво после load,
+       чтобы 202 КБ библиотеки не разбирались до первой отрисовки -->
   <!-- Стекло главной плашки: карта преломления по контуру из двух квадратов -->
   <script src="js/plate-glass.js" defer></script>
   <script src="js/main.js" defer></script>
