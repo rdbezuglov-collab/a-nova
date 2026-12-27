@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="ru" data-style="glass" data-palette="cosmos">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <link rel="icon" type="image/png" href="img/logo.png">
+  <title>Разработка вашего сайта | a'Nova</title>
+  <meta name="description" content="Разработка вашего сайта: дизайн, разработка и запуск за 5 дней. Связь в Telegram, на почте и в Instagram.">
+  <script>
+    // Ранняя установка сохранённого оформления (a'Nova Lab) до первой отрисовки:
+    // атрибуты data-style/data-palette на <html>, чтобы не было вспышки другого
+    // стиля. При первом посещении (в localStorage пусто) — «Жидкое стекло» +
+    // «Ч/Б обсидиан» (glass/cosmos). Сохранённые значения хранятся смысловыми
+    // ключами: стили glass/bento/neumorph (bento — технический ключ стиля
+    // «Редакционный минимализм»), палитры cosmos/arctic, mono/journal,
+    // beige/graphite. Допустимые пары перечислены в allowed ниже.
+    (function () {
+      var d = document.documentElement, s = 'glass', p = 'cosmos';
+      var STYLES = { glass: 'glass', 'liquid glass': 'glass', 'liquid-glass': 'glass', bento: 'bento', 'bento grid': 'bento', 'bento-grid': 'bento', neumorph: 'neumorph', neumorphism: 'neumorph' };
+      var PALETTES = { graphite:'graphite', beige:'beige', journal:'journal', mono:'mono', arctic:'arctic', cosmos:'cosmos' };
+      function norm(map, v) {
+        if (typeof v !== 'string') return null;
+        var k = v.trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null;
+      }
+      try {
+        var st = norm(STYLES, localStorage.getItem('anova:style'));
+        var pl = norm(PALETTES, localStorage.getItem('anova:palette'));
+        if (st) s = st;
+        var allowed = {glass:['cosmos','arctic'], bento:['mono','journal'], neumorph:['beige','graphite']};
+        if (pl && allowed[s].indexOf(pl) !== -1) p = pl;
+        else p = allowed[s][0];
+      } catch (e) { /* localStorage недоступен: остаётся оформление по умолчанию */ }
+      d.setAttribute('data-style', s);
+      d.setAttribute('data-palette', p);
+    })();
+  </script>
+  <!-- Шрифты Golos Text и Unbounded подключены локально в css/styles.css (fonts/) -->
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Liquid Glass (вендорная сборка из Дизайн/Liquid-glass/dist, v1.4.1) -->
+  <script src="js/liquid-glass.min.js" defer></script>
+  <!-- Стекло главной плашки: карта преломления по контуру из двух квадратов -->
+  <script src="js/plate-glass.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <!-- a'Nova Lab: переключение стиля и палитры, localStorage, сброс -->
+  <script src="js/theme.js" defer></script>
+  <!-- 3D-модели слотов (Three.js + GLTFLoader, собрано из tools/models-src.js)
+       подключает js/main.js после load, чтобы бандл не задерживал первую отрисовку -->
+
+  <style>
+    /* Мобильная и планшетная раскладка таймлайна «Как проходит работа»:
+       номер слева, заголовок и описание в одной колонке. На десктопе (от 1024px)
+       работает шахматная сетка из css/styles.css, поэтому правило ограничено
+       шириной до 1023px и не перебивает её. */
+    @media (max-width: 1023px) {
+      #process .step {
+        display: grid;
+        grid-template-columns: 3rem minmax(0, 1fr);
+        column-gap: 1.25rem;
+        row-gap: .4rem;
+        align-items: start;
+      }
+      #process .step__meta {
+        grid-column: 1;
+        grid-row: 1 / 3;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-start;
+        margin: 0;
+      }
+      #process .step__title,
+      #process .step__text {
+        grid-column: 2;
+        margin: 0;
+      }
+      #process .step__title { grid-row: 1; }
+      #process .step__text { grid-row: 2; }
+    }
+    @media (max-width: 480px) {
+      #process .step { grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: .75rem; }
+    }
+  </style>
+</head>
+<body id="top">
+
+  <!-- Фиксированный слой с размытыми пятнами: базовый фон и крупное
+       свечение — цвет №4, тёмные акцентные пятна поверх — цвет №5.
+       Лежит под всем контентом (z-index: -1), не перехватывает события. -->
+  <div class="bg-blobs" aria-hidden="true">
+    <span class="bg-blobs__spot spot--1"></span>
+    <span class="bg-blobs__spot spot--2"></span>
+    <span class="bg-blobs__spot spot--3"></span>
+    <span class="bg-blobs__spot spot--4"></span>
+    <span class="bg-blobs__spot spot--5"></span>
+  </div>
+
+  <!-- Sticky-шапка видна всегда, в том числе в начальном состоянии страницы:
+       слева текстовый логотип a'Nova, справа посадочное место под
+       перелетающий 3D/2D-логотип (CTA «Обсудить проект» перенесена в ряд
+       .plate-actions на плашке первого экрана). Меню нет (сайт
+       одностраничный). Высота 56px, фон и размытие живут в ::before и
+       затухают книзу по mask-image. -->
+  <header class="site-head" id="site-head">
+    <div class="container site-head__row">
+      <a class="site-brand" href="#top" aria-label="a'Nova, наверх">a'Nova</a>
+      <div class="site-head__actions">
+        <span class="head-logo-spot" id="head-logo-spot" aria-hidden="true"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- ============ HERO (Mobile-First, колонка до 480px) ============ -->
+    <section class="hero container" aria-labelledby="hero-title">
+
+      <div class="hero-stage">
+
+        <!-- 3D-логотип (assets/models/logo.glb) в вырезе слева сверху:
+             x 0..125, y 0..95 в координатах viewBox. Пока модель грузится
+             (или если WebGL недоступен), виден плоский силуэт img/logo.png.
+             При скролле этот же слот улетает в шапку (см. js/main.js),
+             3D-модель следует за его прямоугольником. -->
+        <div id="slot-logo-3d" class="slot-logo model-slot">
+          <!-- Ссылка наверх: в Hero слот перехватывает указатель для наклона 3D,
+               кликабельна она становится в шапке (.is-docked). С клавиатуры
+               дублирующую ссылку убираем: ссылка «наверх» уже есть в шапке. -->
+          <a class="slot-logo__link" href="#top" aria-label="a'Nova, наверх" tabindex="-1" aria-hidden="true" draggable="false">
+            <img class="slot-fallback" src="img/logo.png" alt="" width="512" height="512" draggable="false">
+          </a>
+        </div>
+
+        <!--
+          Плашка "два соединённых квадрата" (строго одинаковые, S x S = 220 x 220).
+          Контур: один <path> в viewBox 0 0 360 330 (масштабируется целиком).
+            квадрат 1 (верхний правый): x 140..360, y 0..220
+            квадрат 2 (нижний левый):   x 0..220,   y 110..330
+            внешние углы R=32, внутренние стыки R=24 (вогнутые скругления);
+            все 15 стыков дуг и отрезков касательные (без изломов),
+            тот же контур в долях рамки лежит в #plate-clip ниже.
+            Для «Редакционного минимализма» в SVG есть второй путь
+            .plate-fill--square: те же два квадрата с прямыми углами
+            (в остальных стилях он скрыт, сглаженный скрыт в редакционном)
+          Слои: стекло Liquid Glass (z-index: 1), обводка и заливка формы
+          (z-index: 2), текст и кнопки (z-index: 3). У .hero-plate,
+          .plate-shape и их предков нет overflow:hidden и clip-path: ряд
+          связи (CTA и три круглых кнопки) на телефонах и планшете лежит
+          в полосе перекрытия квадратов (y 110..220) ниже текста, на
+          десктопе — в нижнем левом блоке; в обоих случаях он целиком
+          внутри контура плашки.
+        -->
+        <div class="hero-plate">
+          <!-- Хост Liquid Glass: библиотека строит внутри .lg-pane/.lg-view
+               и обрезает их по #plate-clip (контур двух квадратов в долях
+               рамки). Карту преломления считает js/plate-glass.js.
+               В стилях «Редакционный минимализм» (ключ bento) и Neumorphism
+               слой скрыт (display: none). -->
+          <div class="plate-glass" id="plate-glass" aria-hidden="true"></div>
+
+          <svg class="plate-shape plate-shape--narrow" viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+            <defs>
+              <!-- Ровно тот же сглаженный контур в objectBoundingBox (доли 0..1)
+                   для clip-path стеклянного слоя: та же последовательность
+                   отрезков и дуг, что в .plate-fill, только поделённая на 360 и 330. -->
+              <clipPath id="plate-clip" clipPathUnits="objectBoundingBox">
+                <path d="M0.388889 0.096970
+                  A0.088889 0.096970 0 0 1 0.477778 0
+                  L0.911111 0
+                  A0.088889 0.096970 0 0 1 1 0.096970
+                  L1 0.569697
+                  A0.088889 0.096970 0 0 1 0.911111 0.666667
+                  L0.677778 0.666667
+                  A0.066667 0.072727 0 0 0 0.611111 0.739394
+                  L0.611111 0.903030
+                  A0.088889 0.096970 0 0 1 0.522222 1
+                  L0.088889 1
+                  A0.088889 0.096970 0 0 1 0 0.903030
+                  L0 0.430303
+                  A0.088889 0.096970 0 0 1 0.088889 0.333333
+                  L0.322222 0.333333
+                  A0.066667 0.072727 0 0 0 0.388889 0.260606
+                  Z"/>
+              </clipPath>
+              <!-- Рельефный градиент плашки для стиля «Неоморфизм»: свет
+                   сверху-слева, тень уходит вниз-вправо. В остальных стилях
+                   .plate-fill залит сплошным цветом через CSS. -->
+              <linearGradient id="plate-relief" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color: var(--c-paper); stop-opacity: 0.11"/>
+                <stop offset="0.48" style="stop-color: var(--c-paper); stop-opacity: 0.025"/>
+                <stop offset="1" style="stop-color: var(--c-bg); stop-opacity: 0.55"/>
+              </linearGradient>
+            </defs>
+            <!-- Сглаженный контур (R=32/24) для «Жидкого стекла» и «Неоморфизма». -->
+            <path class="plate-fill plate-fill--round" d="M140 32
+              A32 32 0 0 1 172 0
+              L328 0
+              A32 32 0 0 1 360 32
+              L360 188
+              A32 32 0 0 1 328 220
+              L244 220
+              A24 24 0 0 0 220 244
+              L220 298
+              A32 32 0 0 1 188 330
+              L32 330
+              A32 32 0 0 1 0 298
+              L0 142
+              A32 32 0 0 1 32 110
+              L116 110
+              A24 24 0 0 0 140 86
+              Z"/>
+            <!-- Тот же контур двух квадратов, но с прямыми углами: показывается
+                 только в «Редакционном минимализме» (ключ bento), где у всех
+                 карточек и панелей прямые углы. Дуги внешних углов R=32 и
+                 вогнутые стыки R=24 заменены точками (140,0), (360,0),
+                 (360,220), (220,220), (220,330), (0,330), (0,110), (140,110). -->
+            <path class="plate-fill plate-fill--square" d="M140 0
+              L360 0
+              L360 220
+              L220 220
+              L220 330
+              L0 330
+              L0 110
+              L140 110
+              Z"/>
+          </svg>
+
+          <!-- Широкий контур для десктопа (от 1024px): та же логика двух
+               соединённых блоков, но перестроенная под широкую сцену
+               1016×600, чтобы плашка совпадала по ширине с контентом ниже.
+               Верхний правый блок: x 300..1016, y 0..360, R=56;
+               нижний левый блок: x 0..716, y 240..600, R=56;
+               вогнутые стыки R=48 в (300,240) и (716,360).
+               Показывается только в «Жидком стекле» и «Неоморфизме» на
+               десктопе; в «Редакционном минимализме» оба SVG скрыты. -->
+          <svg class="plate-shape plate-shape--wide" viewBox="0 0 1016 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+            <defs>
+              <clipPath id="plate-clip-wide" clipPathUnits="objectBoundingBox">
+                <path d="M0.350394 0
+                  L0.944882 0
+                  A0.055118 0.093333 0 0 1 1 0.093333
+                  L1 0.506667
+                  A0.055118 0.093333 0 0 1 0.944882 0.6
+                  L0.751969 0.6
+                  A0.047244 0.08 0 0 0 0.704724 0.68
+                  L0.704724 0.906667
+                  A0.055118 0.093333 0 0 1 0.649606 1
+                  L0.055118 1
+                  A0.055118 0.093333 0 0 1 0 0.906667
+                  L0 0.493333
+                  A0.055118 0.093333 0 0 1 0.055118 0.4
+                  L0.248031 0.4
+                  A0.047244 0.08 0 0 0 0.295276 0.32
+                  L0.295276 0.093333
+                  A0.055118 0.093333 0 0 1 0.350394 0
+                  Z"/>
+              </clipPath>
+            </defs>
+            <path class="plate-fill plate-fill--round plate-fill--wide" d="M356 0
+              L960 0
+              A56 56 0 0 1 1016 56
+              L1016 304
+              A56 56 0 0 1 960 360
+              L764 360
+              A48 48 0 0 0 716 408
+              L716 544
+              A56 56 0 0 1 660 600
+              L56 600
+              A56 56 0 0 1 0 544
+              L0 296
+              A56 56 0 0 1 56 240
+              L252 240
+              A48 48 0 0 0 300 192
+              L300 56
+              A56 56 0 0 1 356 0
+              Z"/>
+          </svg>
+
+          <!-- Заголовок и вторичный текст. В «Жидком стекле» и «Неоморфизме» —
+               прежняя колонка в верхнем квадрате; в «Редакционном минимализме»
+               (ключ bento) CSS перестраивает их в редакционную сетку на линиях
+               (см. блок html[data-style="bento"] в css/styles.css). -->
+          <div class="plate-copy">
+            <h1 id="hero-title">Разработка вашего сайта</h1>
+            <!-- Вторичный текст: в остальных стилях display: contents, поэтому
+                 вёрстка не меняется; в редакционном стиле это отдельная колонка сетки -->
+            <div class="plate-legend">
+              <p class="plate-text">Дизайн, разработка и запуск</p>
+              <p class="plate-text">За 5 дней</p>
+            </div>
+          </div>
+
+          <!-- Ряд связи на плашке, порядок слева направо:
+               1) CTA «Обсудить проект» (прежняя кнопка из шапки, тот же
+                  Telegram-адрес), 2) Telegram, 3) почта (Gmail), 4) Instagram.
+               Круглые кнопки без надписей: во всех стилях основной вид —
+               монохромный SVG .round__icon--mono на акцентном круге (в bento —
+               на прозрачном с тонким кольцом); оригинальная цветная иконка
+               плавно возвращается при наведении и фокусе. В «Жидком стекле»
+               поверх круга лежит слой liquid-glass (data-glass="clear").
+               CTA «Обсудить проект» оформлена так же, как круги: тот же
+               акцентный материал, та же высота (--btn-h) и тот же слой
+               liquid-glass поверх заливки — подпись лежит выше линзы. -->
+          <nav class="plate-actions" aria-label="Связаться">
+            <a class="plate-cta" href="https://t.me/anova9me" target="_blank" rel="noopener"><span class="plate-cta__label">Обсудить проект</span><span class="round__lens" data-glass="clear" aria-hidden="true"></span></a>
+            <a class="round" href="https://t.me/anova9me" target="_blank" rel="noopener" aria-label="Telegram">
+              <img class="round__icon" src="img/icons/telegram.svg" alt="" width="32" height="32" draggable="false">
+              <svg class="round__icon round__icon--mono round__icon--tg" viewBox="0 0 248 248" aria-hidden="true" focusable="false"><path fill="currentColor" d="M129.362 93.057q-16.659 6.93-66.588 28.682-8.107 3.225-8.494 6.308c-.436 3.475 3.916 4.844 9.842 6.707l.12.038q1.155.361 2.377.756c5.83 1.895 13.672 4.113 17.749 4.201q5.547.12 12.382-4.574 46.65-31.491 48.162-31.833c.711-.162 1.696-.365 2.364.228.668.594.602 1.718.531 2.019-.431 1.838-17.512 17.718-26.351 25.936l-.074.068c-2.717 2.526-4.64 4.315-5.037 4.726-.894.93-1.807 1.81-2.684 2.655-5.415 5.221-9.477 9.136.226 15.53 4.649 3.064 8.373 5.6 12.085 8.128l.031.02c4.064 2.768 8.119 5.53 13.365 8.968 1.336.876 2.613 1.787 3.856 2.673 4.731 3.372 8.981 6.402 14.232 5.919 3.051-.281 6.202-3.149 7.803-11.706 3.782-20.221 11.218-64.035 12.936-82.09.15-1.582-.039-3.606-.191-4.495-.152-.888-.47-2.155-1.625-3.092-1.368-1.11-3.48-1.344-4.424-1.328-4.295.076-10.884 2.367-42.593 15.556"/></svg>
+              <span class="round__lens" data-glass="clear" aria-hidden="true"></span>
+            </a>
+            <a class="round" href="mailto:anova.connect9@gmail.com" aria-label="Написать на почту">
+              <img class="round__icon" src="img/icons/google-mail.svg" alt="" width="32" height="32" draggable="false">
+              <svg class="round__icon round__icon--mono round__icon--mail" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21.6818 10.0904H26V22.5904C26 23.3434 25.3894 23.954 24.6363 23.954H22.3636C22.1828 23.954 22.0094 23.8822 21.8815 23.7543C21.7536 23.6264 21.6818 23.453 21.6818 23.2722V10.0904Z"/><path fill="currentColor" d="M10.3182 10.0904H6.00002V22.5904C6.00002 23.3434 6.61059 23.954 7.36365 23.954H9.63638C9.8172 23.954 9.99063 23.8822 10.1185 23.7543C10.2464 23.6264 10.3182 23.453 10.3182 23.2722V10.0904Z"/><path fill="currentColor" d="M9.54842 8.55132C8.63558 7.78404 7.27365 7.902 6.50638 8.81484C5.73911 9.72756 5.85707 11.0895 6.76991 11.8569L15.4151 19.1238C15.5789 19.2615 15.7861 19.337 16.0001 19.337C16.214 19.337 16.4212 19.2615 16.585 19.1238L25.2302 11.8568C26.1429 11.0895 26.2609 9.72756 25.4936 8.81472C24.7263 7.902 23.3644 7.78404 22.4517 8.55132L16 13.9745L9.54842 8.55132Z"/></svg>
+              <span class="round__lens" data-glass="clear" aria-hidden="true"></span>
+            </a>
+            <a class="round" href="https://instagram.com/a_nova.me" target="_blank" rel="noopener" aria-label="Instagram">
+              <img class="round__icon" src="img/icons/instagram.svg" alt="" width="32" height="32" draggable="false">
+              <svg class="round__icon round__icon--mono round__icon--ig" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 7c-2.443 0-2.75.01-3.71.054-.958.044-1.612.196-2.185.418A4.4 4.4 0 0 0 8.511 8.51c-.5.5-.808 1.003-1.039 1.594-.223.573-.375 1.227-.418 2.185C7.011 13.249 7 13.556 7 16s.01 2.75.054 3.71c.044.958.196 1.612.419 2.185a4.4 4.4 0 0 0 1.038 1.594c.5.5 1.002.809 1.593 1.039.573.222 1.227.374 2.185.418.96.043 1.267.054 3.71.054 2.445 0 2.751-.01 3.711-.054.958-.044 1.613-.196 2.185-.418a4.4 4.4 0 0 0 1.594-1.04c.5-.5.808-1.002 1.038-1.593.222-.573.374-1.227.419-2.185.043-.96.054-1.266.054-3.71s-.011-2.751-.054-3.711c-.045-.958-.197-1.612-.419-2.184A4.4 4.4 0 0 0 23.49 8.51c-.5-.5-1.001-.808-1.594-1.038-.574-.222-1.228-.374-2.186-.418-.96-.043-1.266-.054-3.711-.054zm-.806 1.622H16c2.403 0 2.688.008 3.637.052.877.04 1.353.186 1.67.31.42.163.72.358 1.035.673s.51.615.673 1.035c.124.316.27.793.31 1.67.043.949.053 1.234.053 3.636s-.01 2.687-.053 3.636c-.04.877-.186 1.353-.31 1.67-.163.42-.358.72-.673 1.034s-.614.51-1.034.673c-.317.124-.794.27-1.671.31-.95.043-1.234.053-3.637.053s-2.688-.01-3.637-.053c-.878-.04-1.354-.187-1.671-.31a2.8 2.8 0 0 1-1.035-.673 2.8 2.8 0 0 1-.674-1.035c-.123-.316-.27-.793-.31-1.67-.043-.949-.051-1.234-.051-3.637s.008-2.687.051-3.636c.04-.877.187-1.354.31-1.671.163-.42.359-.72.674-1.035s.615-.51 1.035-.674c.317-.123.793-.27 1.671-.31.83-.037 1.152-.049 2.83-.05zm5.611 1.494a1.08 1.08 0 1 0 0 2.16 1.08 1.08 0 0 0 0-2.16m-4.804 1.262a4.622 4.622 0 1 0 0 9.244 4.622 4.622 0 0 0 0-9.244M16 13a3 3 0 1 1 0 6 3 3 0 0 1 0-6"/></svg>
+              <span class="round__lens" data-glass="clear" aria-hidden="true"></span>
+            </a>
+          </nav>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============ БЛОК 2: текст слева, ракета справа ============ -->
+    <section id="features" class="feature container" aria-labelledby="feat-1-title">
+      <div class="feature-copy">
+        <h2 id="feat-1-title">Скорость</h2>
+        <p>Полная разработка в среднем занимает 5 дней.</p>
+      </div>
+      <div id="slot-rocket-3d" class="model-slot slot--feature" aria-hidden="true">
+        <img class="slot-fallback" src="assets/models/rocket-fallback.png" alt="" width="512" height="512" draggable="false">
+      </div>
+    </section>
+
+    <!-- ============ БЛОК 3: звёзды слева, текст справа ============ -->
+    <section class="feature feature--reverse container" aria-labelledby="feat-2-title">
+      <div id="slot-stars-3d" class="model-slot slot--feature" aria-hidden="true">
+        <img class="slot-fallback" src="assets/models/stars-fallback.png" alt="" width="512" height="512" draggable="false">
+      </div>
+      <div class="feature-copy">
+        <h2 id="feat-2-title">Дизайн для ваших задач</h2>
+        <p>Подбираю визуальный стиль, типографику и палитру под ваш проект.</p>
+      </div>
+    </section>
+
+    <!-- ============ a'Nova Lab: интерактивный выбор оформления ============ -->
+    <section id="lab" class="lab container" aria-labelledby="lab-title">
+      <div class="section-head">
+        <h2 class="section-title" id="lab-title">a'Nova Lab</h2>
+        <p class="section-lead">Попробуйте разные визуальные стили и настройте оформление сайта.</p>
+      </div>
+
+      <div class="lab-panel">
+        <div class="lab-group lab-group--style" role="group" aria-labelledby="lab-style-label">
+          <h3 class="lab-label" id="lab-style-label">Визуальный стиль</h3>
+          <div class="style-grid">
+            <button type="button" class="style-card" data-style-option="glass" aria-pressed="true">
+              <span class="style-card__preview mini mini--glass" aria-hidden="true">
+                <span class="mini__panel">
+                  <span class="mini__bar">
+                    <span class="mini__avatar"></span>
+                    <span class="mini__lines"><span class="mini__line mini__line--a"></span><span class="mini__line mini__line--b"></span></span>
+                  </span>
+                  <span class="mini__content"></span>
+                  <span class="mini__btn"></span>
+                </span>
+              </span>
+              <span class="style-card__name">Жидкое стекло</span>
+              <span class="style-card__mark" aria-hidden="true"></span>
+            </button>            <button type="button" class="style-card" data-style-option="bento" aria-pressed="false">
+              <span class="style-card__preview mini mini--bento" aria-hidden="true">
+                <span class="mini__panel">
+                  <span class="mini__bar">
+                    <span class="mini__avatar"></span>
+                    <span class="mini__lines"><span class="mini__line mini__line--a"></span><span class="mini__line mini__line--b"></span></span>
+                  </span>
+                  <span class="mini__content"></span>
+                  <span class="mini__btn"></span>
+                </span>
+              </span>
+              <span class="style-card__name">Редак&#173;ционный мини&#173;мализм</span>
+              <span class="style-card__mark" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="style-card" data-style-option="neumorph" aria-pressed="false">
+              <span class="style-card__preview mini mini--neumorph" aria-hidden="true">
+                <span class="mini__panel">
+                  <span class="mini__bar">
+                    <span class="mini__avatar"></span>
+                    <span class="mini__lines"><span class="mini__line mini__line--a"></span><span class="mini__line mini__line--b"></span></span>
+                  </span>
+                  <span class="mini__content"></span>
+                  <span class="mini__btn"></span>
+                </span>
+              </span>
+              <span class="style-card__name">Неомор­физм</span>
+              <span class="style-card__mark" aria-hidden="true"></span>
+            </button>
+
+          </div>
+        </div>
+
+        <div class="lab-group lab-group--palette" role="group" aria-labelledby="lab-palette-label">
+          <h3 class="lab-label" id="lab-palette-label">Цветовая палитра</h3>
+          <!-- Начальное состояние разметки совпадает с оформлением по умолчанию
+               (glass + cosmos): палитры текущего стиля видны, остальные скрыты.
+               Это же состояние работает без JS; при загрузке js/theme.js
+               синхронизирует hidden и aria-pressed с выбранным стилем. -->
+          <div class="palette-row">
+            <button type="button" class="palette-dot" data-palette-option="beige" data-for-style="neumorph" aria-pressed="false" aria-label="Палитра 1: Холодный титан" title="Холодный титан" hidden><span class="palette-dot__num" aria-hidden="true">01</span></button>
+            <button type="button" class="palette-dot" data-palette-option="graphite" data-for-style="neumorph" aria-pressed="false" aria-label="Палитра 2: Чистый карбон" title="Чистый карбон" hidden><span class="palette-dot__num" aria-hidden="true">02</span></button>
+            <button type="button" class="palette-dot" data-palette-option="mono" data-for-style="bento" aria-pressed="false" aria-label="Палитра 1: Швейцарский ч/б" title="Швейцарский ч/б" hidden><span class="palette-dot__num" aria-hidden="true">01</span></button>
+            <button type="button" class="palette-dot" data-palette-option="journal" data-for-style="bento" aria-pressed="false" aria-label="Палитра 2: Светлый монохром" title="Светлый монохром" hidden><span class="palette-dot__num" aria-hidden="true">02</span></button>
+            <button type="button" class="palette-dot" data-palette-option="cosmos" data-for-style="glass" aria-pressed="true" aria-label="Палитра 1: Ч/Б обсидиан" title="Ч/Б обсидиан"><span class="palette-dot__num" aria-hidden="true">01</span></button>
+            <button type="button" class="palette-dot" data-palette-option="arctic" data-for-style="glass" aria-pressed="false" aria-label="Палитра 2: Матовый кварц" title="Матовый кварц"><span class="palette-dot__num" aria-hidden="true">02</span></button>
+          </div>
+          <!-- Видимое имя выбранной палитры: на телефоне title не виден,
+               а цвет круга сам по себе название не объясняет. -->
+          <p class="palette-name" id="lab-palette-name" aria-hidden="true">01 «Ч/Б обсидиан»</p>
+        </div>
+
+        <div class="lab-foot">
+          <p class="lab-status" id="lab-status" role="status" aria-live="polite">Стиль: Жидкое стекло. Палитра: 01 «Ч/Б обсидиан».</p>
+          <button type="button" class="lab-reset" id="lab-reset">Сбросить оформление</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ УСЛУГИ «Что я делаю» ============ -->
+    <section id="services" class="services container" aria-labelledby="services-title">
+      <div class="section-head">
+        <h2 class="section-title" id="services-title">Услуги</h2>
+      </div>
+
+      <ul class="service-grid" role="list">
+        <li class="service-card">
+          <span class="service-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <rect x="3.5" y="5.5" width="21" height="17" rx="2.5"/>
+              <path d="M3.5 10.5h21"/>
+              <path d="M11 10.5v12"/>
+              <rect class="icon-accent-fill" x="14.5" y="14.5" width="6" height="4.5" rx="1"/>
+            </svg>
+          </span>
+          <span class="service-card__index" aria-hidden="true">01</span>
+          <h3 class="service-card__title">Веб-дизайн</h3>
+          <p class="service-card__text">Проектирую современные интерфейсы и визуальные концепции сайтов</p>
+        </li>
+        <li class="service-card">
+          <span class="service-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M10.5 9.5L5.5 14l5 4.5"/>
+              <path d="M17.5 9.5l5 4.5-5 4.5"/>
+              <path class="icon-accent" d="M15.6 8l-3.2 12"/>
+            </svg>
+          </span>
+          <span class="service-card__index" aria-hidden="true">02</span>
+          <h3 class="service-card__title">Разработка</h3>
+          <p class="service-card__text">Создаю адаптивные сайты с интерактивными элементами</p>
+        </li>
+        <li class="service-card">
+          <span class="service-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M14 4.2l8.4 4.6v9.4L14 23.2l-8.4-4.6V8.8z"/>
+              <path class="icon-accent" d="M5.6 8.8L14 13.5l8.4-4.7"/>
+              <path d="M14 13.5v9.7"/>
+            </svg>
+          </span>
+          <span class="service-card__index" aria-hidden="true">03</span>
+          <h3 class="service-card__title">3D и анимация</h3>
+          <p class="service-card__text">Добавляю объём, движение и интерактивную графику</p>
+        </li>
+        <li class="service-card">
+          <span class="service-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M6.2 10.2h15.6l-1.1 10.8a2 2 0 0 1-2 1.8H9.3a2 2 0 0 1-2-1.8z"/>
+              <path d="M10.6 10.2V8.6a3.4 3.4 0 0 1 6.8 0v1.6"/>
+              <path class="icon-accent" d="M11.4 15h5.2"/>
+            </svg>
+          </span>
+          <span class="service-card__index" aria-hidden="true">04</span>
+          <h3 class="service-card__title">Интернет-магазины</h3>
+          <p class="service-card__text">Разрабатываю каталоги, корзины и интерфейсы заказов</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ============ ЭТАПЫ «Как проходит работа» ============ -->
+    <section id="process" class="process container" aria-labelledby="process-title">
+      <div class="section-head">
+        <h2 class="section-title" id="process-title">Как проходит работа</h2>
+      </div>
+
+      <ol class="steps" role="list">
+        <li class="step">
+          <span class="step__node" aria-hidden="true"></span>
+          <div class="step__meta">
+            <span class="step__num">01</span>
+          </div>
+          <h3 class="step__title">Обсуждение</h3>
+          <p class="step__text">Определяем задачу, цели и объём работы.</p>
+        </li>
+        <li class="step">
+          <span class="step__node" aria-hidden="true"></span>
+          <div class="step__meta">
+            <span class="step__num">02</span>
+          </div>
+          <h3 class="step__title">Прототип</h3>
+          <p class="step__text">Формируем структуру и собираем интерактивный прототип.</p>
+        </li>
+        <li class="step">
+          <span class="step__node" aria-hidden="true"></span>
+          <div class="step__meta">
+            <span class="step__num">03</span>
+          </div>
+          <h3 class="step__title">Дизайн</h3>
+          <p class="step__text">Разрабатываем визуальную концепцию и макеты.</p>
+        </li>
+        <li class="step">
+          <span class="step__node" aria-hidden="true"></span>
+          <div class="step__meta">
+            <span class="step__num">04</span>
+          </div>
+          <h3 class="step__title">Разработка</h3>
+          <p class="step__text">Собираем сайт, добавляем анимации и функциональность.</p>
+        </li>
+        <li class="step">
+          <span class="step__node" aria-hidden="true"></span>
+          <div class="step__meta">
+            <span class="step__num">05</span>
+          </div>
+          <h3 class="step__title">Запуск</h3>
+          <p class="step__text">Тестируем, исправляем ошибки и публикуем сайт.</p>
+        </li>
+      </ol>
+
+
+    </section>
+
+  </main>
+
+  <!-- Футер: финальный призыв связаться на существующих каналах (Telegram,
+       почта) и юридические ссылки. Новых разделов и форм нет. -->
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div class="site-footer__cta">
+        <p class="site-footer__lead">Обсудим ваш проект?</p>
+        <div class="site-footer__contacts">
+          <a class="site-footer__action" href="https://t.me/anova9me" target="_blank" rel="noopener"><span class="site-footer__action-label">Обсудить проект</span><span class="round__lens" data-glass="clear" aria-hidden="true"></span></a>
+          <a class="site-footer__mail" href="mailto:anova.connect9@gmail.com">anova.connect9@gmail.com</a>
+        </div>
+      </div>
+      <div class="site-footer__row">
+        <div class="site-footer__meta">
+          <span>© 2026</span>
+          <span class="site-footer__owner">Владелец сайта: Безуглов Роман Дмитриевич, самозанятый (НПД), anova.connect9@gmail.com</span>
+        </div>
+        <nav class="site-footer__links" aria-label="Правовая информация">
+          <a href="privacy.html">Политика обработки персональных данных</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
