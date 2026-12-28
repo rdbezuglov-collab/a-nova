@@ -86,15 +86,17 @@
 </head>
 <body id="top">
 
-  <!-- Фиксированный слой с размытыми пятнами: базовый фон и крупное
-       свечение — цвет №4, тёмные акцентные пятна поверх — цвет №5.
-       Лежит под всем контентом (z-index: -1), не перехватывает события. -->
+  <!-- Фиксированный слой фона: пятна-свечения (радиальные градиенты с
+       гауссовым профилем, см. .spot--* в css/styles.css) и слой дизеринга
+       поверх них. Лежит под всем контентом (z-index: -1), не перехватывает
+       события. -->
   <div class="bg-blobs" aria-hidden="true">
     <span class="bg-blobs__spot spot--1"></span>
     <span class="bg-blobs__spot spot--2"></span>
     <span class="bg-blobs__spot spot--3"></span>
     <span class="bg-blobs__spot spot--4"></span>
     <span class="bg-blobs__spot spot--5"></span>
+    <span class="bg-blobs__noise"></span>
   </div>
 
   <!-- Sticky-шапка видна всегда, в том числе в начальном состоянии страницы:

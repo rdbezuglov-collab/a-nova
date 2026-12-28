@@ -876,17 +876,28 @@ a { color: inherit; }
    бы заперты в контексте наложения .page. */
 
 /* ============================================================
-   ФОН: переливающиеся размытые пятна (цвета №4 и №5 палитры)
-   Основной базовый цвет фона теперь №4 (#2B2F36): он залит в
-   .bg-blobs и в body, а крупное свечение тоже построено на №4
-   (filter: brightness() + saturate()). Цвет №5 (#0C0D0F) стал
-   второстепенным акцентом: два небольших тёмных пятна лежат
-   поверх свечения и при дрейфе вырезают подвижные провалы.
-   Дрейф быстрый: 6–8 секунд на цикл, крупные translate и scale.
-   Размеры и сдвиги заданы в vh, центр привязан к 50% ширины окна,
-   поэтому пятна остаются за колонкой на телефоне и на десктопе.
-   В стилях «Редакционный минимализм» (ключ bento) и Neumorphism пятна погашены (opacity: 0, анимация
-   на паузе) — слой плавно растворяется за 0.3s при переключении стиля.
+   ФОН: переливающиеся пятна-свечения (радиальные градиенты)
+   Пятна больше не размываются CSS-фильтром blur(): на телефоне браузер
+   растеризует большой blur на уменьшенной копии слоя и растягивает
+   результат, а 8-битный градиент от #080808 к центру пятна даёт видимые
+   ступени (бандинг). Вместо этого каждое пятно — радиальный градиент с
+   запечённым точным гауссовым профилем размытия диска:
+     A(r) = 0.5 * erfc((r - R) / (sigma * sqrt(2))),
+   где R — радиус исходного круга (половина прежнего размера пятна),
+   sigma — прежний радиус blur. Профиль разложен на 17 стопов с шагом
+   0.4 sigma; градиент считает браузер на каждом пикселе в нативном
+   разрешении, без растянутой размытой текстуры и без слоёв filter: blur.
+   Бокс пятна = R + 3.2 sigma (гало затухания), но элемент рисуется вдвое
+   меньше и растягивается transform: scale(2) (масштабы в keyframes тоже
+   удвоены), поэтому растр слоя (will-change: transform) вчетверо легче:
+   на DPR 3 это ~6–14 МБ на пятно вместо ~55 МБ. Градиент гладкий, потеря
+   разрешения при растяжении незаметна. Центры, размеры и дрейф прежние.
+   Ступени 8-битного цвета поверх пятен разбивает слой мелкого дизеринга
+   .bg-blobs__noise (белый шум img/noise-dither.png): он лежит выше пятен
+   и попадает в копию фона под стеклом плашки.
+   В стилях «Редакционный минимализм» (ключ bento) и Neumorphism пятна
+   погашены (opacity: 0, анимация на паузе) — слой плавно растворяется за
+   0.3s при переключении стиля.
    ============================================================ */
 
 .bg-blobs {
@@ -899,104 +910,207 @@ a { color: inherit; }
   transition: opacity 0.3s ease;             /* переключение на плоский фон */
 }
 
+/* Пятно — радиальный градиент в боксе (R + 3.2 sigma) и transform: scale(2):
+   визуальный размер вдвое больше бокса (см. комментарий выше). */
 .bg-blobs__spot {
   position: absolute;
   display: block;
-  border-radius: 50%;
   pointer-events: none;
   will-change: transform;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0) scale(2);
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+  background-size: 100% 100%;
 }
 
-/* Главное крупное свечение №4 слева и в центре плашки */
+/* Дизеринг фона: мелкий белый шум (alpha 0..3/255) поверх пятен. Разбивает
+   ступени 8-битного градиента, сам почти не виден. Лежит внутри .bg-blobs,
+   поэтому попадает и в копию фона под стеклом плашки. Тайл 128px показан
+   в 64 CSS px: на DPR 2 пиксель в пиксель, на DPR 3 растяжение 1.5x. */
+.bg-blobs__noise {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  background-image: url("../img/noise-dither.png");
+  background-repeat: repeat;
+  background-size: 64px 64px;
+}
+
+/* Главное крупное свечение (accent) слева и в центре плашки: sigma 106px */
 .spot--1 {
-  left: calc(50% - 52vh);
-  top: -10vh;
-  width: 74vh;
-  height: 74vh;
-  background: var(--c-ink);                   /* №4 */
-  filter: blur(106px) brightness(1.75) saturate(1.8);
+  left: calc(50% - 52vh + 18.5vh - 169.5px);
+  top: calc(-10vh + 18.5vh - 169.5px);
+  width: calc(37vh + 339px);
+  height: calc(37vh + 339px);
+  background: radial-gradient(circle closest-side at 50% 50%,
+    rgba(var(--rgb-accent), 0.9993) calc(18.5vh - 169.5px),
+    rgba(var(--rgb-accent), 0.9974) calc(18.5vh - 148.5px),
+    rgba(var(--rgb-accent), 0.9918) calc(18.5vh - 127px),
+    rgba(var(--rgb-accent), 0.9772) calc(18.5vh - 106px),
+    rgba(var(--rgb-accent), 0.9452) calc(18.5vh - 85px),
+    rgba(var(--rgb-accent), 0.8849) calc(18.5vh - 63.5px),
+    rgba(var(--rgb-accent), 0.7881) calc(18.5vh - 42.5px),
+    rgba(var(--rgb-accent), 0.6554) calc(18.5vh - 21px),
+    rgba(var(--rgb-accent), 0.5) 18.5vh,
+    rgba(var(--rgb-accent), 0.3446) calc(18.5vh + 21px),
+    rgba(var(--rgb-accent), 0.2119) calc(18.5vh + 42.5px),
+    rgba(var(--rgb-accent), 0.1151) calc(18.5vh + 63.5px),
+    rgba(var(--rgb-accent), 0.0548) calc(18.5vh + 85px),
+    rgba(var(--rgb-accent), 0.0228) calc(18.5vh + 106px),
+    rgba(var(--rgb-accent), 0.0082) calc(18.5vh + 127px),
+    rgba(var(--rgb-accent), 0.0026) calc(18.5vh + 148.5px),
+    rgba(var(--rgb-accent), 0.0007) calc(18.5vh + 169.5px));
   opacity: 0.78;
   animation: blob-drift-1 7s ease-in-out infinite alternate;
 }
 
-/* Свечение №4 справа внизу, у нижнего правого угла верхнего квадрата */
+/* Второе свечение (glow-secondary) справа внизу, у нижнего правого угла
+   верхнего квадрата: sigma 90px */
 .spot--2 {
-  left: calc(50% + 4vh);
-  top: 20vh;
-  width: 36vh;
-  height: 36vh;
-  background: var(--c-ink);                   /* №4 */
-  filter: blur(90px) brightness(2.4) saturate(2);
+  left: calc(50% + 4vh + 9vh - 144px);
+  top: calc(20vh + 9vh - 144px);
+  width: calc(18vh + 288px);
+  height: calc(18vh + 288px);
+  background: radial-gradient(circle closest-side at 50% 50%,
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9993) calc(9vh - 144px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9974) calc(9vh - 126px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9918) calc(9vh - 108px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9772) calc(9vh - 90px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9452) calc(9vh - 72px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.8849) calc(9vh - 54px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.7881) calc(9vh - 36px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.6554) calc(9vh - 18px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.5) 9vh,
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.3446) calc(9vh + 18px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.2119) calc(9vh + 36px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.1151) calc(9vh + 54px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0548) calc(9vh + 72px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0228) calc(9vh + 90px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0082) calc(9vh + 108px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0026) calc(9vh + 126px),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0007) calc(9vh + 144px));
   opacity: 0.55;
   animation: blob-drift-2 6.5s ease-in-out infinite alternate;
 }
 
-/* Свечение №4 по центру внизу, уходит под блок 2 */
+/* Свечение по центру внизу, уходит под блок 2: sigma 100px */
 .spot--3 {
-  left: calc(50% - 16vh);
-  top: 30vh;
-  width: 46vh;
-  height: 46vh;
-  background: var(--c-ink);                   /* №4 */
-  filter: blur(100px) brightness(1.9) saturate(1.7);
+  --spot-rgb: 15, 15, 15;                  /* --c-ink (#080808) × brightness(1.9) */
+  left: calc(50% - 16vh + 11.5vh - 160px);
+  top: calc(30vh + 11.5vh - 160px);
+  width: calc(23vh + 320px);
+  height: calc(23vh + 320px);
+  background: radial-gradient(circle closest-side at 50% 50%,
+    rgba(var(--spot-rgb), 0.9993) calc(11.5vh - 160px),
+    rgba(var(--spot-rgb), 0.9974) calc(11.5vh - 140px),
+    rgba(var(--spot-rgb), 0.9918) calc(11.5vh - 120px),
+    rgba(var(--spot-rgb), 0.9772) calc(11.5vh - 100px),
+    rgba(var(--spot-rgb), 0.9452) calc(11.5vh - 80px),
+    rgba(var(--spot-rgb), 0.8849) calc(11.5vh - 60px),
+    rgba(var(--spot-rgb), 0.7881) calc(11.5vh - 40px),
+    rgba(var(--spot-rgb), 0.6554) calc(11.5vh - 20px),
+    rgba(var(--spot-rgb), 0.5) 11.5vh,
+    rgba(var(--spot-rgb), 0.3446) calc(11.5vh + 20px),
+    rgba(var(--spot-rgb), 0.2119) calc(11.5vh + 40px),
+    rgba(var(--spot-rgb), 0.1151) calc(11.5vh + 60px),
+    rgba(var(--spot-rgb), 0.0548) calc(11.5vh + 80px),
+    rgba(var(--spot-rgb), 0.0228) calc(11.5vh + 100px),
+    rgba(var(--spot-rgb), 0.0082) calc(11.5vh + 120px),
+    rgba(var(--spot-rgb), 0.0026) calc(11.5vh + 140px),
+    rgba(var(--spot-rgb), 0.0007) calc(11.5vh + 160px));
   opacity: 0.68;
   animation: blob-drift-3 8s ease-in-out infinite alternate;
 }
 
-/* Тёмное акцентное пятно №5 вверху слева */
+/* Тёмное акцентное пятно вверху слева (цвет фона №5): sigma 88px */
 .spot--4 {
-  left: calc(50% - 24vh);
-  top: 8vh;
-  width: 30vh;
-  height: 30vh;
-  background: var(--c-bg);                    /* №5 */
-  filter: blur(88px);
+  left: calc(50% - 24vh + 7.5vh - 141px);
+  top: calc(8vh + 7.5vh - 141px);
+  width: calc(15vh + 282px);
+  height: calc(15vh + 282px);
+  background: radial-gradient(circle closest-side at 50% 50%,
+    rgba(var(--rgb-bg), 0.9993) calc(7.5vh - 141px),
+    rgba(var(--rgb-bg), 0.9974) calc(7.5vh - 123px),
+    rgba(var(--rgb-bg), 0.9918) calc(7.5vh - 105.5px),
+    rgba(var(--rgb-bg), 0.9772) calc(7.5vh - 88px),
+    rgba(var(--rgb-bg), 0.9452) calc(7.5vh - 70.5px),
+    rgba(var(--rgb-bg), 0.8849) calc(7.5vh - 53px),
+    rgba(var(--rgb-bg), 0.7881) calc(7.5vh - 35px),
+    rgba(var(--rgb-bg), 0.6554) calc(7.5vh - 17.5px),
+    rgba(var(--rgb-bg), 0.5) 7.5vh,
+    rgba(var(--rgb-bg), 0.3446) calc(7.5vh + 17.5px),
+    rgba(var(--rgb-bg), 0.2119) calc(7.5vh + 35px),
+    rgba(var(--rgb-bg), 0.1151) calc(7.5vh + 53px),
+    rgba(var(--rgb-bg), 0.0548) calc(7.5vh + 70.5px),
+    rgba(var(--rgb-bg), 0.0228) calc(7.5vh + 88px),
+    rgba(var(--rgb-bg), 0.0082) calc(7.5vh + 105.5px),
+    rgba(var(--rgb-bg), 0.0026) calc(7.5vh + 123px),
+    rgba(var(--rgb-bg), 0.0007) calc(7.5vh + 141px));
   opacity: 0.95;
   animation: blob-drift-4 6s ease-in-out infinite alternate;
 }
 
-/* Тёмное акцентное пятно №5 справа вверху: держит зону текста спокойной,
-   пока свечения №4 дрейфуют слева и снизу */
+/* Тёмное акцентное пятно справа вверху: держит зону текста спокойной,
+   пока свечения дрейфуют слева и снизу: sigma 84px */
 .spot--5 {
-  left: calc(50% + 16vh);
-  top: 4vh;
-  width: 32vh;
-  height: 32vh;
-  background: var(--c-bg);                    /* №5 */
-  filter: blur(84px);
+  left: calc(50% + 16vh + 8vh - 134.5px);
+  top: calc(4vh + 8vh - 134.5px);
+  width: calc(16vh + 269px);
+  height: calc(16vh + 269px);
+  background: radial-gradient(circle closest-side at 50% 50%,
+    rgba(var(--rgb-bg), 0.9993) calc(8vh - 134.5px),
+    rgba(var(--rgb-bg), 0.9974) calc(8vh - 117.5px),
+    rgba(var(--rgb-bg), 0.9918) calc(8vh - 101px),
+    rgba(var(--rgb-bg), 0.9772) calc(8vh - 84px),
+    rgba(var(--rgb-bg), 0.9452) calc(8vh - 67px),
+    rgba(var(--rgb-bg), 0.8849) calc(8vh - 50.5px),
+    rgba(var(--rgb-bg), 0.7881) calc(8vh - 33.5px),
+    rgba(var(--rgb-bg), 0.6554) calc(8vh - 17px),
+    rgba(var(--rgb-bg), 0.5) 8vh,
+    rgba(var(--rgb-bg), 0.3446) calc(8vh + 17px),
+    rgba(var(--rgb-bg), 0.2119) calc(8vh + 33.5px),
+    rgba(var(--rgb-bg), 0.1151) calc(8vh + 50.5px),
+    rgba(var(--rgb-bg), 0.0548) calc(8vh + 67px),
+    rgba(var(--rgb-bg), 0.0228) calc(8vh + 84px),
+    rgba(var(--rgb-bg), 0.0082) calc(8vh + 101px),
+    rgba(var(--rgb-bg), 0.0026) calc(8vh + 117.5px),
+    rgba(var(--rgb-bg), 0.0007) calc(8vh + 134.5px));
   opacity: 0.95;
   animation: blob-drift-5 7.5s ease-in-out infinite alternate;
 }
 
+/* В «Матовом кварце» --c-ink (#E6E9EF) × brightness(1.9) упирается в белый */
+html[data-palette="arctic"] .spot--3 { --spot-rgb: 255, 255, 255; }
+
 @keyframes blob-drift-1 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(12vh, -10vh, 0) scale(1.18); }
-  100% { transform: translate3d(5vh, 14vh, 0) scale(0.88); }
+  0%   { transform: translate3d(0, 0, 0) scale(2); }
+  50%  { transform: translate3d(12vh, -10vh, 0) scale(2.36); }
+  100% { transform: translate3d(5vh, 14vh, 0) scale(1.76); }
 }
 
 @keyframes blob-drift-2 {
-  0%   { transform: translate3d(0, 0, 0) scale(1.05); }
-  50%  { transform: translate3d(-12vh, 12vh, 0) scale(0.9); }
-  100% { transform: translate3d(-4vh, 20vh, 0) scale(1.2); }
+  0%   { transform: translate3d(0, 0, 0) scale(2.1); }
+  50%  { transform: translate3d(-12vh, 12vh, 0) scale(1.8); }
+  100% { transform: translate3d(-4vh, 20vh, 0) scale(2.4); }
 }
 
 @keyframes blob-drift-3 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(14vh, -10vh, 0) scale(1.14); }
-  100% { transform: translate3d(17vh, 2vh, 0) scale(0.9); }
+  0%   { transform: translate3d(0, 0, 0) scale(2); }
+  50%  { transform: translate3d(14vh, -10vh, 0) scale(2.28); }
+  100% { transform: translate3d(17vh, 2vh, 0) scale(1.8); }
 }
 
 @keyframes blob-drift-4 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(-12vh, 14vh, 0) scale(1.24); }
-  100% { transform: translate3d(10vh, -8vh, 0) scale(0.82); }
+  0%   { transform: translate3d(0, 0, 0) scale(2); }
+  50%  { transform: translate3d(-12vh, 14vh, 0) scale(2.48); }
+  100% { transform: translate3d(10vh, -8vh, 0) scale(1.64); }
 }
 
 @keyframes blob-drift-5 {
-  0%   { transform: translate3d(0, 0, 0) scale(0.95); }
-  50%  { transform: translate3d(-10vh, -12vh, 0) scale(1.26); }
-  100% { transform: translate3d(9vh, 4vh, 0) scale(1); }
+  0%   { transform: translate3d(0, 0, 0) scale(1.9); }
+  50%  { transform: translate3d(-10vh, -12vh, 0) scale(2.52); }
+  100% { transform: translate3d(9vh, 4vh, 0) scale(2); }
 }
 
 /* ============================================================
@@ -3334,6 +3448,7 @@ html[data-palette="cosmos"] {
   --c-paper: #FFFFFF; --rgb-paper: 255, 255, 255;
   --c-accent: #E5DEFF; --rgb-accent: 229, 222, 255;
   --glow-secondary: #262626;
+  --rgb-glow-secondary: 38, 38, 38;
   --surface-plate-solid: var(--c-ink);
   --surface-raised: var(--c-slate);
   --text-secondary: var(--c-paper);
@@ -3352,6 +3467,7 @@ html[data-palette="arctic"] {
   --c-paper: #0D0F12; --rgb-paper: 13, 15, 18;
   --c-accent: #0055FF; --rgb-accent: 0, 85, 255;
   --glow-secondary: #94A3B8;
+  --rgb-glow-secondary: 148, 163, 184;
   --surface-plate-solid: var(--c-ink);
   --surface-raised: var(--c-slate);
   --text-secondary: var(--c-paper);
@@ -3369,9 +3485,9 @@ html[data-style="glass"][data-palette="arctic"] .palette-dot[data-palette-option
 }
 
 .palette-dot[hidden] { display: none !important; }
-/* Второй цвет свечения Liquid Glass и тени светлого неоморфизма */
-html[data-style="glass"] .spot--2 { background: var(--glow-secondary, var(--c-accent)); filter: blur(90px); }
-html[data-style="glass"] .spot--1 { background: var(--c-accent); filter: blur(106px); }
+/* Второй цвет свечения Liquid Glass задают токены --glow-secondary и
+   --rgb-glow-secondary в палитрах cosmos/arctic; пятна .spot--* рисуются
+   радиальными градиентами с этими цветами (см. блок ФОН выше). */
 
 /* Liquid Glass: белые полупрозрачные поверхности и обводка палитр */
 html[data-style="glass"][data-palette="arctic"] {
