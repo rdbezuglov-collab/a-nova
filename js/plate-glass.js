@@ -260,13 +260,15 @@
   // --- Карта преломления: R = сдвиг по x, G = сдвиг по y, 128 = без сдвига ---
   // Сдвиг направлен внутрь по нормали к кромке; за пределами полосы bezel и вне
   // контура пиксели нейтральные.
-  // Карта сдвигов гладкая, поэтому считается в половинном разрешении и
-  // растягивается feImage на весь прямоугольник плашки: качество преломления
-  // то же, а вычисление вчетверо дешевле.
-  const BEND_RES = 0.5;
+  // Карта сдвигов гладкая, но feImage растягивает её на весь прямоугольник
+  // плашки (preserveAspectRatio none), и дизеринг grain виден как зерно. Поэтому
+  // карта рисуется в разрешении устройства (как boxBend в библиотеке: min(2, dpr)):
+  // один пиксель карты не крупнее CSS-пикселя. Половинная карта на DPR 2-3
+  // растягивалась в 3-6 device px на пиксель и давала ступеньки у кромки.
+  const bendScale = (dpr) => Math.min(2, Math.max(1, dpr || 1));
 
-  function bendMap(w, h, o) {
-    const k = BEND_RES;
+  function bendMap(w, h, o, dpr) {
+    const k = bendScale(dpr);
     const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -314,10 +316,13 @@
   }
   const shadeAt = (d, o) => o.shade * Math.exp(-(((d + 0.2) / 0.55) ** 2));
 
-  const LIGHT_RES = 0.5;
-
+  // Карта света ставится фоном на .lg-light и растягивается на 100% x 100%.
+  // Линия блика на кромке (~1.5 CSS px) и тёмная нить (сигма 0.55 px) в
+  // половинном разрешении недосэмплировались и после билинейного растягивания
+  // превращались в мыльную полосу в несколько device px. Поэтому карта рисуется
+  // в разрешении устройства (как boxLight в paint.js библиотеки: dpr, 1..3).
   function lightMap(w, h, o, dpr) {
-    const k = LIGHT_RES;
+    const k = Math.min(3, Math.max(1, dpr || 1));
     const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -377,11 +382,12 @@
     }
 
     // Своя карта преломления по контуру плашки вместо прямоугольной boxBend.
+    // dpr приходит в this.glass третьим элементом (Pane.bend кладёт [b, o, dpr]).
     ctrl.grind = function (lens) {
-      const [b, o] = this.glass;
+      const [b, o, dpr] = this.glass;
       this.pad = 0;
       this.near = 1;
-      lens.set(bendMap(b.w, b.h, o), b.w, b.h, {
+      lens.set(bendMap(b.w, b.h, o, dpr), b.w, b.h, {
         turn: null,
         pad: 0,
         blur: this.way === 'copy' ? o.blur : null,
