@@ -44,6 +44,9 @@
        чтобы 202 КБ библиотеки не разбирались до первой отрисовки -->
   <!-- Стекло главной плашки: карта преломления по контуру из двух квадратов -->
   <script src="js/plate-glass.js" defer></script>
+  <!-- Дрейф пятен фона: transform пяти .bg-blobs__spot ведёт скрипт
+       (см. js/bg-spots.js и комментарий у .bg-blobs в css/styles.css) -->
+  <script src="js/bg-spots.js" defer></script>
   <script src="js/main.js" defer></script>
   <!-- a'Nova Lab: переключение стиля и палитры, localStorage, сброс -->
   <script src="js/theme.js" defer></script>
@@ -87,9 +90,9 @@
 <body id="top">
 
   <!-- Фиксированный слой фона: пятна-свечения (радиальные градиенты с
-       гауссовым профилем, см. .spot--* в css/styles.css) и слой дизеринга
-       поверх них. Лежит под всем контентом (z-index: -1), не перехватывает
-       события. -->
+       гауссовым профилем, см. .spot--* в css/styles.css; дрейф задаёт
+       js/bg-spots.js) и слой дизеринга поверх них. Лежит под всем
+       контентом (z-index: -1), не перехватывает события. -->
   <div class="bg-blobs" aria-hidden="true">
     <span class="bg-blobs__spot spot--1"></span>
     <span class="bg-blobs__spot spot--2"></span>
