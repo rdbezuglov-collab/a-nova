@@ -924,10 +924,20 @@ a { color: inherit; }
 /* Пятно — радиальный градиент в половинном боксе; визуальный размер
    возвращает transform: scale(4…5) (см. комментарий выше и js/bg-spots.js). */
 .bg-blobs__spot {
+  /* --k: доля бокса пятна, в которой строится растр (1 на десктопе, 0.5 на
+     телефонах, см. @media (any-pointer: coarse) ниже). Геометрия задаётся
+     центром (--cx, --cy) и радиусом --r (половина исходного бокса), а
+     масштаб в transform умножается на 1/--k: визуальный размер и положение
+     пятна не меняются, растр на телефоне вчетверо легче. */
+  --k: 1;
   position: absolute;
   display: block;
   pointer-events: none;
   will-change: transform;
+  left: calc(var(--cx) - var(--r) * var(--k));
+  top: calc(var(--cy) - var(--r) * var(--k));
+  width: calc(var(--r) * 2 * var(--k));
+  height: calc(var(--r) * 2 * var(--k));
   background-repeat: no-repeat;
   background-position: 50% 50%;
   background-size: 100% 100%;
@@ -949,145 +959,140 @@ a { color: inherit; }
 
 /* Главное крупное свечение (accent) слева и в центре плашки: sigma 106px */
 .spot--1 {
-  left: calc(50% - 24.25vh - 84.75px);
-  top: calc(17.75vh - 84.75px);
-  width: calc(18.5vh + 169.5px);
-  height: calc(18.5vh + 169.5px);
+  --cx: calc(50% - 15vh);
+  --cy: 27vh;
+  --r: calc(9.25vh + 84.75px);
   background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(var(--rgb-accent), 0.9993) calc(9.25vh - 84.75px),
-    rgba(var(--rgb-accent), 0.9974) calc(9.25vh - 74.25px),
-    rgba(var(--rgb-accent), 0.9918) calc(9.25vh - 63.5px),
-    rgba(var(--rgb-accent), 0.9772) calc(9.25vh - 53px),
-    rgba(var(--rgb-accent), 0.9452) calc(9.25vh - 42.5px),
-    rgba(var(--rgb-accent), 0.8849) calc(9.25vh - 31.75px),
-    rgba(var(--rgb-accent), 0.7881) calc(9.25vh - 21.25px),
-    rgba(var(--rgb-accent), 0.6554) calc(9.25vh - 10.5px),
-    rgba(var(--rgb-accent), 0.5) 9.25vh,
-    rgba(var(--rgb-accent), 0.3446) calc(9.25vh + 10.5px),
-    rgba(var(--rgb-accent), 0.2119) calc(9.25vh + 21.25px),
-    rgba(var(--rgb-accent), 0.1151) calc(9.25vh + 31.75px),
-    rgba(var(--rgb-accent), 0.0548) calc(9.25vh + 42.5px),
-    rgba(var(--rgb-accent), 0.0228) calc(9.25vh + 53px),
-    rgba(var(--rgb-accent), 0.0082) calc(9.25vh + 63.5px),
-    rgba(var(--rgb-accent), 0.0026) calc(9.25vh + 74.25px),
-    rgba(var(--rgb-accent), 0.0007) calc(9.25vh + 84.75px));
+    rgba(var(--rgb-accent), 0.9993) calc((9.25vh - 84.75px) * var(--k)),
+    rgba(var(--rgb-accent), 0.9974) calc((9.25vh - 74.25px) * var(--k)),
+    rgba(var(--rgb-accent), 0.9918) calc((9.25vh - 63.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.9772) calc((9.25vh - 53px) * var(--k)),
+    rgba(var(--rgb-accent), 0.9452) calc((9.25vh - 42.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.8849) calc((9.25vh - 31.75px) * var(--k)),
+    rgba(var(--rgb-accent), 0.7881) calc((9.25vh - 21.25px) * var(--k)),
+    rgba(var(--rgb-accent), 0.6554) calc((9.25vh - 10.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.5) calc(9.25vh * var(--k)),
+    rgba(var(--rgb-accent), 0.3446) calc((9.25vh + 10.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.2119) calc((9.25vh + 21.25px) * var(--k)),
+    rgba(var(--rgb-accent), 0.1151) calc((9.25vh + 31.75px) * var(--k)),
+    rgba(var(--rgb-accent), 0.0548) calc((9.25vh + 42.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.0228) calc((9.25vh + 53px) * var(--k)),
+    rgba(var(--rgb-accent), 0.0082) calc((9.25vh + 63.5px) * var(--k)),
+    rgba(var(--rgb-accent), 0.0026) calc((9.25vh + 74.25px) * var(--k)),
+    rgba(var(--rgb-accent), 0.0007) calc((9.25vh + 84.75px) * var(--k)));
   opacity: 0.78;
-  transform: translate3d(0, 0, 0) scale(4);
+  transform: translate3d(0, 0, 0) scale(calc(4 / var(--k)));
 }
 
 /* Второе свечение (glow-secondary) справа внизу, у нижнего правого угла
    верхнего квадрата: sigma 90px */
 .spot--2 {
-  left: calc(50% + 17.5vh - 72px);
-  top: calc(33.5vh - 72px);
-  width: calc(9vh + 144px);
-  height: calc(9vh + 144px);
+  --cx: calc(50% + 22vh);
+  --cy: 38vh;
+  --r: calc(4.5vh + 72px);
   background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9993) calc(4.5vh - 72px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9974) calc(4.5vh - 63px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9918) calc(4.5vh - 54px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9772) calc(4.5vh - 45px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9452) calc(4.5vh - 36px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.8849) calc(4.5vh - 27px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.7881) calc(4.5vh - 18px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.6554) calc(4.5vh - 9px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.5) 4.5vh,
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.3446) calc(4.5vh + 9px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.2119) calc(4.5vh + 18px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.1151) calc(4.5vh + 27px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0548) calc(4.5vh + 36px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0228) calc(4.5vh + 45px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0082) calc(4.5vh + 54px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0026) calc(4.5vh + 63px),
-    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0007) calc(4.5vh + 72px));
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9993) calc((4.5vh - 72px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9974) calc((4.5vh - 63px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9918) calc((4.5vh - 54px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9772) calc((4.5vh - 45px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.9452) calc((4.5vh - 36px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.8849) calc((4.5vh - 27px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.7881) calc((4.5vh - 18px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.6554) calc((4.5vh - 9px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.5) calc(4.5vh * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.3446) calc((4.5vh + 9px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.2119) calc((4.5vh + 18px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.1151) calc((4.5vh + 27px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0548) calc((4.5vh + 36px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0228) calc((4.5vh + 45px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0082) calc((4.5vh + 54px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0026) calc((4.5vh + 63px) * var(--k)),
+    rgba(var(--rgb-glow-secondary, 38, 38, 38), 0.0007) calc((4.5vh + 72px) * var(--k)));
   opacity: 0.55;
-  transform: translate3d(0, 0, 0) scale(4.2);
+  transform: translate3d(0, 0, 0) scale(calc(4.2 / var(--k)));
 }
 
 /* Свечение по центру внизу, уходит под блок 2: sigma 100px */
 .spot--3 {
   --spot-rgb: 15, 15, 15;                  /* --c-ink (#080808) × brightness(1.9) */
-  left: calc(50% + 1.25vh - 80px);
-  top: calc(47.25vh - 80px);
-  width: calc(11.5vh + 160px);
-  height: calc(11.5vh + 160px);
+  --cx: calc(50% + 7vh);
+  --cy: 53vh;
+  --r: calc(5.75vh + 80px);
   background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(var(--spot-rgb), 0.9993) calc(5.75vh - 80px),
-    rgba(var(--spot-rgb), 0.9974) calc(5.75vh - 70px),
-    rgba(var(--spot-rgb), 0.9918) calc(5.75vh - 60px),
-    rgba(var(--spot-rgb), 0.9772) calc(5.75vh - 50px),
-    rgba(var(--spot-rgb), 0.9452) calc(5.75vh - 40px),
-    rgba(var(--spot-rgb), 0.8849) calc(5.75vh - 30px),
-    rgba(var(--spot-rgb), 0.7881) calc(5.75vh - 20px),
-    rgba(var(--spot-rgb), 0.6554) calc(5.75vh - 10px),
-    rgba(var(--spot-rgb), 0.5) 5.75vh,
-    rgba(var(--spot-rgb), 0.3446) calc(5.75vh + 10px),
-    rgba(var(--spot-rgb), 0.2119) calc(5.75vh + 20px),
-    rgba(var(--spot-rgb), 0.1151) calc(5.75vh + 30px),
-    rgba(var(--spot-rgb), 0.0548) calc(5.75vh + 40px),
-    rgba(var(--spot-rgb), 0.0228) calc(5.75vh + 50px),
-    rgba(var(--spot-rgb), 0.0082) calc(5.75vh + 60px),
-    rgba(var(--spot-rgb), 0.0026) calc(5.75vh + 70px),
-    rgba(var(--spot-rgb), 0.0007) calc(5.75vh + 80px));
+    rgba(var(--spot-rgb), 0.9993) calc((5.75vh - 80px) * var(--k)),
+    rgba(var(--spot-rgb), 0.9974) calc((5.75vh - 70px) * var(--k)),
+    rgba(var(--spot-rgb), 0.9918) calc((5.75vh - 60px) * var(--k)),
+    rgba(var(--spot-rgb), 0.9772) calc((5.75vh - 50px) * var(--k)),
+    rgba(var(--spot-rgb), 0.9452) calc((5.75vh - 40px) * var(--k)),
+    rgba(var(--spot-rgb), 0.8849) calc((5.75vh - 30px) * var(--k)),
+    rgba(var(--spot-rgb), 0.7881) calc((5.75vh - 20px) * var(--k)),
+    rgba(var(--spot-rgb), 0.6554) calc((5.75vh - 10px) * var(--k)),
+    rgba(var(--spot-rgb), 0.5) calc(5.75vh * var(--k)),
+    rgba(var(--spot-rgb), 0.3446) calc((5.75vh + 10px) * var(--k)),
+    rgba(var(--spot-rgb), 0.2119) calc((5.75vh + 20px) * var(--k)),
+    rgba(var(--spot-rgb), 0.1151) calc((5.75vh + 30px) * var(--k)),
+    rgba(var(--spot-rgb), 0.0548) calc((5.75vh + 40px) * var(--k)),
+    rgba(var(--spot-rgb), 0.0228) calc((5.75vh + 50px) * var(--k)),
+    rgba(var(--spot-rgb), 0.0082) calc((5.75vh + 60px) * var(--k)),
+    rgba(var(--spot-rgb), 0.0026) calc((5.75vh + 70px) * var(--k)),
+    rgba(var(--spot-rgb), 0.0007) calc((5.75vh + 80px) * var(--k)));
   opacity: 0.68;
-  transform: translate3d(0, 0, 0) scale(4);
+  transform: translate3d(0, 0, 0) scale(calc(4 / var(--k)));
 }
 
 /* Тёмное акцентное пятно вверху слева (цвет фона №5): sigma 88px */
 .spot--4 {
-  left: calc(50% - 12.75vh - 70.5px);
-  top: calc(19.25vh - 70.5px);
-  width: calc(7.5vh + 141px);
-  height: calc(7.5vh + 141px);
+  --cx: calc(50% - 9vh);
+  --cy: 23vh;
+  --r: calc(3.75vh + 70.5px);
   background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(var(--rgb-bg), 0.9993) calc(3.75vh - 70.5px),
-    rgba(var(--rgb-bg), 0.9974) calc(3.75vh - 61.5px),
-    rgba(var(--rgb-bg), 0.9918) calc(3.75vh - 52.75px),
-    rgba(var(--rgb-bg), 0.9772) calc(3.75vh - 44px),
-    rgba(var(--rgb-bg), 0.9452) calc(3.75vh - 35.25px),
-    rgba(var(--rgb-bg), 0.8849) calc(3.75vh - 26.5px),
-    rgba(var(--rgb-bg), 0.7881) calc(3.75vh - 17.5px),
-    rgba(var(--rgb-bg), 0.6554) calc(3.75vh - 8.75px),
-    rgba(var(--rgb-bg), 0.5) 3.75vh,
-    rgba(var(--rgb-bg), 0.3446) calc(3.75vh + 8.75px),
-    rgba(var(--rgb-bg), 0.2119) calc(3.75vh + 17.5px),
-    rgba(var(--rgb-bg), 0.1151) calc(3.75vh + 26.5px),
-    rgba(var(--rgb-bg), 0.0548) calc(3.75vh + 35.25px),
-    rgba(var(--rgb-bg), 0.0228) calc(3.75vh + 44px),
-    rgba(var(--rgb-bg), 0.0082) calc(3.75vh + 52.75px),
-    rgba(var(--rgb-bg), 0.0026) calc(3.75vh + 61.5px),
-    rgba(var(--rgb-bg), 0.0007) calc(3.75vh + 70.5px));
+    rgba(var(--rgb-bg), 0.9993) calc((3.75vh - 70.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9974) calc((3.75vh - 61.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9918) calc((3.75vh - 52.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9772) calc((3.75vh - 44px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9452) calc((3.75vh - 35.25px) * var(--k)),
+    rgba(var(--rgb-bg), 0.8849) calc((3.75vh - 26.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.7881) calc((3.75vh - 17.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.6554) calc((3.75vh - 8.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.5) calc(3.75vh * var(--k)),
+    rgba(var(--rgb-bg), 0.3446) calc((3.75vh + 8.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.2119) calc((3.75vh + 17.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.1151) calc((3.75vh + 26.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0548) calc((3.75vh + 35.25px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0228) calc((3.75vh + 44px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0082) calc((3.75vh + 52.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0026) calc((3.75vh + 61.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0007) calc((3.75vh + 70.5px) * var(--k)));
   opacity: 0.95;
-  transform: translate3d(0, 0, 0) scale(4);
+  transform: translate3d(0, 0, 0) scale(calc(4 / var(--k)));
 }
 
 /* Тёмное акцентное пятно справа вверху: держит зону текста спокойной,
    пока свечения дрейфуют слева и снизу: sigma 84px */
 .spot--5 {
-  left: calc(50% + 28vh - 67.25px);
-  top: calc(16vh - 67.25px);
-  width: calc(8vh + 134.5px);
-  height: calc(8vh + 134.5px);
+  --cx: calc(50% + 32vh);
+  --cy: 20vh;
+  --r: calc(4vh + 67.25px);
   background: radial-gradient(circle closest-side at 50% 50%,
-    rgba(var(--rgb-bg), 0.9993) calc(4vh - 67.25px),
-    rgba(var(--rgb-bg), 0.9974) calc(4vh - 58.75px),
-    rgba(var(--rgb-bg), 0.9918) calc(4vh - 50.5px),
-    rgba(var(--rgb-bg), 0.9772) calc(4vh - 42px),
-    rgba(var(--rgb-bg), 0.9452) calc(4vh - 33.5px),
-    rgba(var(--rgb-bg), 0.8849) calc(4vh - 25.25px),
-    rgba(var(--rgb-bg), 0.7881) calc(4vh - 16.75px),
-    rgba(var(--rgb-bg), 0.6554) calc(4vh - 8.5px),
-    rgba(var(--rgb-bg), 0.5) 4vh,
-    rgba(var(--rgb-bg), 0.3446) calc(4vh + 8.5px),
-    rgba(var(--rgb-bg), 0.2119) calc(4vh + 16.75px),
-    rgba(var(--rgb-bg), 0.1151) calc(4vh + 25.25px),
-    rgba(var(--rgb-bg), 0.0548) calc(4vh + 33.5px),
-    rgba(var(--rgb-bg), 0.0228) calc(4vh + 42px),
-    rgba(var(--rgb-bg), 0.0082) calc(4vh + 50.5px),
-    rgba(var(--rgb-bg), 0.0026) calc(4vh + 58.75px),
-    rgba(var(--rgb-bg), 0.0007) calc(4vh + 67.25px));
+    rgba(var(--rgb-bg), 0.9993) calc((4vh - 67.25px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9974) calc((4vh - 58.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9918) calc((4vh - 50.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9772) calc((4vh - 42px) * var(--k)),
+    rgba(var(--rgb-bg), 0.9452) calc((4vh - 33.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.8849) calc((4vh - 25.25px) * var(--k)),
+    rgba(var(--rgb-bg), 0.7881) calc((4vh - 16.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.6554) calc((4vh - 8.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.5) calc(4vh * var(--k)),
+    rgba(var(--rgb-bg), 0.3446) calc((4vh + 8.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.2119) calc((4vh + 16.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.1151) calc((4vh + 25.25px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0548) calc((4vh + 33.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0228) calc((4vh + 42px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0082) calc((4vh + 50.5px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0026) calc((4vh + 58.75px) * var(--k)),
+    rgba(var(--rgb-bg), 0.0007) calc((4vh + 67.25px) * var(--k)));
   opacity: 0.95;
-  transform: translate3d(0, 0, 0) scale(3.8);
+  transform: translate3d(0, 0, 0) scale(calc(3.8 / var(--k)));
 }
 
 /* В «Матовом кварце» --c-ink (#E6E9EF) × brightness(1.9) упирается в белый */
@@ -1435,6 +1440,72 @@ html[data-palette="arctic"] .spot--3 { --spot-rgb: 255, 255, 255; }
    не влияет: копия остаётся под тем же фильтром и синхронизируется как прежде. */
 .plate-glass .lg-bent .bg-blobs__spot {
   will-change: auto;
+}
+
+/* Телефоны (грубый указатель, сенсорный экран). Правки только для них:
+   десктоп с мышью не затрагивается. */
+@media (any-pointer: coarse) {
+  /* Слой преломления плашки собирается без гауссова размытия внутри
+     SVG-фильтра (--glass-blur читают карты Glass, см. js/plate-glass.js):
+     на весь слой плашки меньше на один промежуточный проход и меньше
+     памяти под фильтр. На вид почти не влияет: копия фона под фильтром
+     и так почти сливается с фоном за стеклом. */
+  .plate-glass { --glass-blur: 0; }
+
+  /* Шапка на телефоне без backdrop-filter и без маски: дрейфующие пятна
+     фона меняются каждый кадр, и размытие шапки пересчитывалось на каждом
+     кадре. Вместо него сплошная подложка цветом фона: до 84% высоты она
+     держит логотип и звёздочку на ровном тёмном фоне (как матовая шапка),
+     не пропуская контент под ней, а ниже плавно сходит на нет теми же
+     ступенями, что раньше давало произведение градиента (84%..100%) и маски
+     (88%..100%). Маска снята отдельным слоем-растром: градиент альфы делает
+     то же самое, а композитору меньше работы и памяти. Скругление нижних
+     углов прежнее. */
+  html[data-style="glass"] .site-head::before {
+    background: linear-gradient(
+      to bottom,
+      rgba(var(--rgb-bg), 1) 0%,
+      rgba(var(--rgb-bg), 1) 84%,
+      rgba(var(--rgb-bg), 0.75) 88%,
+      rgba(var(--rgb-bg), 0.19) 94%,
+      rgba(var(--rgb-bg), 0) 100%
+    );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* Пятна фона на телефоне строятся в половинном боксе (--k: 0.5), а масштаб
+     в js/bg-spots.js вдвое больше: визуальный размер и дрейф прежние, текстура
+     каждого из пяти слоёв вчетверо меньше. Иначе при нехватке памяти
+     композитора (слабые Android-устройства) плитки дрейфующих пятен
+     вытеснялись и в углу экрана оставался чёрный прямоугольник. */
+  .bg-blobs__spot { --k: 0.5; }
+
+  /* Линзы круглых кнопок и кнопок «Обсудить проект» (.round__lens) на
+     телефоне не рисуются: живой backdrop-filter линз (преломление
+     url(#lg-N) или даже просто saturate/brightness) на пяти кнопках был
+     последней нагрузкой на композитор: при малом объёме памяти плитки
+     героя, шапки и фона вытеснялись, в углу появлялся чёрный прямоугольник.
+     js/plate-glass.js на телефоне снимает с линз атрибут data-glass, поэтому
+     библиотека их не инициализирует вовсе; display: none скрывает пустые
+     обёртки. Цвет линзы задаём статически: это акцент, пропущенный через
+     saturate(1.2) brightness(1.08), как давал фильтр линзы (космос:
+     #E5DEFF -> rgb(248, 240, 255); арктика: #0055FF -> rgb(0, 93, 255)).
+     Иконки и подписи при этом становятся резче: живая линза лежала поверх
+     иконок и слегка преломляла их. */
+  html[data-style="glass"] .round__lens { display: none !important; }
+  html[data-style="glass"] .round,
+  html[data-style="glass"] .plate-cta,
+  html[data-style="glass"] .site-footer__action {
+    background-color: rgb(248, 240, 255);
+  }
+  html[data-style="glass"][data-palette="arctic"] .round,
+  html[data-style="glass"][data-palette="arctic"] .plate-cta,
+  html[data-style="glass"][data-palette="arctic"] .site-footer__action {
+    background-color: rgb(0, 93, 255);
+  }
 }
 
 .plate-shape {

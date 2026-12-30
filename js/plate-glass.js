@@ -429,6 +429,28 @@
   let copySrc = null;
   let copyDst = null;
 
+  // Телефоны (грубый указатель): цикл синхронизации копии не запускаем.
+  // Переписывание transform пятен копии каждый кадр меняет содержимое
+  // фильтрованного слоя .lg-bent, и браузер заново растеризует его целиком
+  // 30 раз в секунду. На Android это вытесняло плитки героя и фона (пропадали
+  // стекло, заголовок, подписи, логотип). На телефоне копия статична: один
+  // кадр при сборке, при смене палитры/стиля, ресайзе и при возврате плашки в
+  // окно. Дрейф самих пятен фона идёт как прежде.
+  const coarsePointer = window.matchMedia
+    ? window.matchMedia('(any-pointer: coarse)')
+    : { matches: false };
+
+  // Телефоны: линзы круглых кнопок и CTA (.round__lens) не инициализируем.
+  // Живой backdrop-filter этих пяти линз был последней нагрузкой на
+  // композитор: при нехватке его памяти вытеснялись плитки героя, шапки и
+  // фона. Снимаем атрибут data-glass до загрузки библиотеки (она ищет хосты
+  // по нему), а цвет линзы на телефоне задаёт статическая заливка в
+  // css/styles.css. На десктопе линзы работают как прежде.
+  if (coarsePointer.matches) {
+    const lensHosts = document.querySelectorAll('.round__lens[data-glass]');
+    for (const el of lensHosts) el.removeAttribute('data-glass');
+  }
+
   function bindCopy() {
     const bent = host.querySelector('.lg-bent');
     if (!bent || !bgSource) return false;
@@ -453,6 +475,7 @@
   function copyTick(now) {
     copyRaf = 0;
     if (document.hidden || !copyVisible || !host.isConnected) return;
+    if (coarsePointer.matches) { paintCopy(); return; }
     if (!reduceMotion.matches && now - copyLast < COPY_FRAME_MS) {
       copyRaf = requestAnimationFrame(copyTick);
       return;
@@ -464,7 +487,8 @@
 
   function startCopy() {
     // При reduce-motion пятна фона стоят: достаточно одного кадра.
-    if (reduceMotion.matches) { paintCopy(); return; }
+    // На телефоне тоже: один кадр без цикла (см. coarsePointer выше).
+    if (reduceMotion.matches || coarsePointer.matches) { paintCopy(); return; }
     if (copyRaf || document.hidden || !copyVisible || !host.isConnected) return;
     copyLast = 0;
     copyRaf = requestAnimationFrame(copyTick);

@@ -36,6 +36,12 @@
     { el: spots[4], dur: 7500, keys: [[0, 0, 3.8], [-10, -12, 5.04], [9, 4, 4]] },
   ].filter((d) => d.el);
 
+  // На телефонах (any-pointer: coarse) бокс пятна вдвое меньше (--k: 0.5 в
+  // css/styles.css), поэтому масштаб дрейфа вдвое больше: визуальные размеры
+  // и траектория те же, а растр каждого из пяти слоёв вчетверо легче.
+  const coarse = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : { matches: false };
+  const boxK = () => (coarse.matches ? 2 : 1);
+
   // cubic-bezier(0.42, 0, 0.58, 1), то же ease-in-out, что было в CSS
   function ease(t) {
     if (t <= 0) return 0;
@@ -59,7 +65,7 @@
       const k = ease(first ? p * 2 : p * 2 - 1);
       const tx = a[0] + (b[0] - a[0]) * k;
       const ty = a[1] + (b[1] - a[1]) * k;
-      const sc = a[2] + (b[2] - a[2]) * k;
+      const sc = (a[2] + (b[2] - a[2]) * k) * boxK();
       d.el.style.transform = 'translate3d(' + tx.toFixed(3) + 'vh,' + ty.toFixed(3) + 'vh,0) scale(' + sc.toFixed(4) + ')';
     }
   }
@@ -112,6 +118,7 @@
   };
   onMedia(reduceMotion);
   onMedia(reduceTransparency);
+  onMedia(coarse);
 
   paint(0);
   sync();
